@@ -1,0 +1,237 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIX MOBILE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#fff;font-family:Arial,sans-serif}
+.container{max-width:1150px;margin:auto;padding:20px}
+header,.card{background:#17243a;padding:20px;border-radius:14px;margin-bottom:16px}
+h1 span{color:#3b82f6}
+input,select{width:100%;padding:13px;margin:7px 0;background:#0b1220;color:white;border:1px solid #34445c;border-radius:8px}
+button{padding:12px 17px;background:#2563eb;color:white;border:0;border-radius:8px;cursor:pointer;margin:5px}
+button.red{background:#991b1b}
+button.gray{background:#334155}
+.hidden{display:none}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat{background:#20314c;padding:18px;border-radius:12px}
+.stat b{font-size:24px;display:block;margin-top:10px}
+table{width:100%;border-collapse:collapse;min-width:650px}
+td,th{padding:12px;text-align:left;border-bottom:1px solid #34445c}
+.tablewrap{overflow:auto}
+.small{color:#9aabc3;font-size:13px}
+@media(max-width:600px){.container{padding:10px}.stats{grid-template-columns:1fr 1fr}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>FIX <span>MOBILE</span></h1>
+<p class="small">Telefon ustaxonasi boshqaruv tizimi</p>
+</header>
+
+<section class="card" id="login">
+<h2>Tizimga kirish</h2>
+<input id="phone" placeholder="Telefon raqami">
+<input id="password" type="password" placeholder="Parol">
+<button onclick="login()">Kirish</button>
+<p id="message"></p>
+<div id="setup" class="hidden">
+<hr>
+<h3>Egasi uchun parol yaratish</h3>
+<input id="newpass" type="password" placeholder="Yangi parol">
+<button onclick="setupOwner()">Egani ro‘yxatdan o‘tkazish</button>
+</div>
+</section>
+
+<main id="dashboard" class="hidden">
+<div class="card">
+<h2 id="welcome">FIX MOBILE</h2>
+<button class="gray" onclick="logout()">Chiqish</button>
+</div>
+
+<div class="stats">
+<div class="stat">Jami buyurtmalar<b id="total">0</b></div>
+<div class="stat">Jarayonda<b id="active">0</b></div>
+<div class="stat">Tushum<b id="revenue">0</b></div>
+</div>
+
+<section class="card">
+<h2>Yangi buyurtma</h2>
+<input id="customer" placeholder="Mijoz ismi">
+<input id="customerPhone" placeholder="Mijoz telefoni">
+<input id="device" placeholder="Telefon modeli">
+<input id="problem" placeholder="Nosozlik">
+<input id="price" type="number" placeholder="Ta'mirlash narxi">
+<select id="workerSelect">
+<option value="">Mas'ul usta</option>
+</select>
+<button onclick="addOrder()">Buyurtma qo‘shish</button>
+</section>
+
+<section class="card">
+<h2>Buyurtmalar</h2>
+<input id="search" placeholder="Qidirish..." oninput="render()">
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>Mijoz</th><th>Telefon</th><th>Model</th>
+<th>Muammo</th><th>Narx</th><th>Usta</th><th>Holat</th><th>Amal</th>
+</tr>
+</thead>
+<tbody id="orders"></tbody>
+</table>
+</div>
+</section>
+
+<section class="card hidden" id="admin">
+<h2>Ustalar boshqaruvi</h2>
+<input id="workerName" placeholder="Usta ismi">
+<input id="workerPhone" placeholder="Usta telefon raqami">
+<input id="workerPass" type="password" placeholder="Usta paroli">
+<button onclick="addWorker()">Usta qo‘shish</button>
+<div id="workerList"></div>
+</section>
+</main>
+</div>
+
+<script>
+const OWNER="+998 90 164 00 99";
+let users=JSON.parse(localStorage.getItem("fm_users")||"[]");
+let orders=JSON.parse(localStorage.getItem("fm_orders")||"[]");
+let current=null;
+
+function save(){
+ localStorage.setItem("fm_users",JSON.stringify(users));
+ localStorage.setItem("fm_orders",JSON.stringify(orders));
+}
+
+function setupOwner(){
+ let pass=document.getElementById("newpass").value;
+ if(pass.length<6)return alert("Parol kamida 6 belgi bo‘lsin");
+ if(users.some(u=>u.phone===OWNER))return alert("Egasi mavjud");
+ users.push({name:"Egasi",phone:OWNER,password:pass,role:"owner"});
+ save();
+ alert("Egasi yaratildi. Endi tizimga kiring.");
+ document.getElementById("setup").classList.add("hidden");
+}
+
+function login(){
+ let p=document.getElementById("phone").value.trim();
+ let pass=document.getElementById("password").value;
+ let u=users.find(x=>x.phone===p&&x.password===pass);
+ if(!u){
+ document.getElementById("message").textContent="Telefon yoki parol noto‘g‘ri!";
+ return;
+ }
+ current=u;
+ document.getElementById("login").classList.add("hidden");
+ document.getElementById("dashboard").classList.remove("hidden");
+ document.getElementById("admin").classList.toggle("hidden",u.role!=="owner");
+ document.getElementById("welcome").textContent="Xush kelibsiz, "+u.name;
+ render();
+}
+
+function logout(){
+ current=null;
+ document.getElementById("dashboard").classList.add("hidden");
+ document.getElementById("login").classList.remove("hidden");
+ document.getElementById("password").value="";
+}
+
+function addWorker(){
+ if(!current||current.role!=="owner")return;
+ let name=document.getElementById("workerName").value.trim();
+ let phone=document.getElementById("workerPhone").value.trim();
+ let password=document.getElementById("workerPass").value;
+ if(!name||!phone||password.length<6)return alert("Ma'lumotlarni to‘liq kiriting");
+ if(users.some(u=>u.phone===phone))return alert("Bu raqam mavjud");
+ users.push({name,phone,password,role:"worker"});
+ save();
+ render();
+ alert("Usta qo‘shildi");
+}
+
+function addOrder(){
+ if(!current)return;
+ let customer=document.getElementById("customer").value.trim();
+ let phone=document.getElementById("customerPhone").value.trim();
+ let device=document.getElementById("device").value.trim();
+ let problem=document.getElementById("problem").value.trim();
+ let price=Number(document.getElementById("price").value)||0;
+ let worker=document.getElementById("workerSelect").value||current.name;
+ if(!customer||!device||!problem)return alert("Kerakli maydonlarni to‘ldiring");
+ orders.push({
+ id:Date.now(),customer,phone,device,problem,price,
+ worker,status:"Qabul qilindi"
+ });
+ save();
+ ["customer","customerPhone","device","problem","price"].forEach(id=>document.getElementById(id).value="");
+ render();
+}
+
+function changeStatus(id,status){
+ if(!current)return;
+ let o=orders.find(x=>x.id===id);
+ if(o){o.status=status;save();render()}
+}
+
+function removeOrder(id){
+ if(!current||current.role!=="owner")return alert("Faqat egasi buyurtmani o‘chira oladi");
+ if(confirm("Buyurtma o‘chirilsinmi?")){
+ orders=orders.filter(o=>o.id!==id);
+ save();render();
+ }
+}
+
+function deleteWorker(phone){
+ if(!current||current.role!=="owner")return;
+ if(!confirm("Usta o‘chirilsinmi?"))return;
+ users=users.filter(u=>u.phone!==phone);
+ save();render();
+}
+
+function render(){
+ if(!current)return;
+ let q=document.getElementById("search").value.toLowerCase();
+ let list=orders.filter(o=>(o.customer+" "+o.phone+" "+o.device).toLowerCase().includes(q));
+ document.getElementById("orders").innerHTML=list.map(o=>`
+ <tr>
+ <td>${safe(o.customer)}</td>
+ <td>${safe(o.phone)}</td>
+ <td>${safe(o.device)}</td>
+ <td>${safe(o.problem)}</td>
+ <td>${o.price.toLocaleString()} so'm</td>
+ <td>${safe(o.worker)}</td>
+ <td><select onchange="changeStatus(${o.id},this.value)">
+ ${["Qabul qilindi","Ta'mirlanmoqda","Tayyor","Topshirildi"].map(s=>`<option ${o.status===s?"selected":""}>${s}</option>`).join("")}
+ </select></td>
+ <td>${current.role==="owner"?`<button class="red" onclick="removeOrder(${o.id})">O‘chirish</button>`:"-"}</td>
+ </tr>`).join("");
+
+ document.getElementById("total").textContent=orders.length;
+ document.getElementById("active").textContent=orders.filter(o=>o.status!=="Topshirildi").length;
+ let revenue=orders.filter(o=>o.status==="Topshirildi").reduce((a,o)=>a+Number(o.price),0);
+ document.getElementById("revenue").textContent=revenue.toLocaleString()+" so'm";
+
+ let workers=users.filter(u=>u.role==="worker");
+ document.getElementById("workerSelect").innerHTML='<option value="">Mas\\'ul usta</option>'+workers.map(w=>`<option>${safe(w.name)}</option>`).join("");
+ document.getElementById("workerList").innerHTML=workers.map(w=>
+ `<p>${safe(w.name)} — ${safe(w.phone)} <button class="red" onclick="deleteWorker('${safe(w.phone)}')">O‘chirish</button></p>`
+ ).join("");
+}
+
+function safe(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+if(!users.some(u=>u.phone===OWNER)){
+ document.getElementById("setup").classList.remove("hidden");
+}
+</script>
+</body>
+</html>
